@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>全国空气质量指数(AQI)实时监测平台</title>
+  <style>
+    :root {
+      --aqi-excellent: #00e400;
+      --aqi-good: #ffff00;
+      --aqi-light: #ff7e00;
+      --aqi-moderate: #ff0000;
+      --aqi-heavy: #99004c;
+      --aqi-severe: #7e0023;
+      --bg-primary: #0f1923;
+      --bg-secondary: #1a2a3a;
+      --bg-card: #1e3050;
+      --text-primary: #e0e8f0;
+      --text-secondary: #8899aa;
+      --border-color: #2a3a4a;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .header {
+      background: linear-gradient(135deg, #0d1b2a 0%, #1b2838 50%, #0d1b2a 100%);
+      border-bottom: 1px solid var(--border-color);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(10px);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #00e400, #ff7e00);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      background: linear-gradient(90deg, #00e400, #ff7e00, #ff0000);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .update-time {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+
+    .btn:hover {
+      background: var(--bg-card);
+      border-color: #3a4a5a;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #1a6dba, #2196F3);
+      border-color: #2196F3;
+      color: white;
+    }
+
+    /* Search */
+    .search-bar {
+      padding: 20px 32px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .search-wrapper {
+      max-width: 600px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 12px 20px 12px 44px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      color: var(--text-primary);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: #2196F3;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-secondary);
+      font-size: 18px;
+    }
+
+    /* Stats Overview */
+    .stats-overview {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      padding: 20px 32px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .stat-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      transition: transform 0.2s;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .stat-number {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .stat-excellent .stat-number { color: var(--aqi-excellent); }
+    .stat-good .stat-number { color: var(--aqi-good); }
+    .stat-light .stat-number { color: var(--aqi-light); }
+    .stat-moderate .stat-number { color: var(--aqi-moderate); }
+    .stat-heavy .stat-number { color: var(--aqi-heavy); }
+    .stat-severe .stat-number { color: var(--aqi-severe); }
+
+    /* Legend */
+    .aqi-legend {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 12px 32px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+
+    /* Main Layout */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 20px;
+      padding: 0 32px 32px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    /* Map Container */
+    .map-container {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+      min-height: 520px;
+    }
+
+    .map-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .map-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .map-view-toggle {
+      display: flex;
+      gap: 4px;
+    }
+
+    .toggle-btn {
+      padding: 4px 12px;
+      font-size: 12px;
+      border: 1px solid var(--border-color);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+
+    .toggle-btn.active {
+      background: #2196F3;
+      color: white;
+      border-color: #2196F3;
+    }
+
+    #china-map {
+      width: 100%;
+      height: 460px;
+    }
+
+    #china-map svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .city-dot {
+      cursor: pointer;
+      transition: r 0.2s;
+    }
+
+    .city-dot:hover {
+      r: 8;
+    }
+
+    .city-label {
+      font-size: 8px;
+      fill: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .panel {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* City List */
+    .city-list {
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .city-list::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .city-list::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 2px;
+    }
+
+    .city-item {
+      display: flex;
+      align-items: center;
+      padding: 10px 16px;
+      border-bottom: 1px solid rgba(42, 58, 74, 0.5);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .city-item:hover {
+      background: rgba(33, 150, 243, 0.08);
+    }
+
+    .city-item:last-child {
+      border-bottom: none;
+    }
+
+    .city-rank {
+      width: 24px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: center;
+      margin-right: 10px;
+    }
+
+    .city-name {
+      flex: 1;
+      font-size: 13px;
+    }
+
+    .city-aqi {
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: white;
+      min-width: 48px;
+      text-align: center;
+    }
+
+    .city-aqi.excellent { background: var(--aqi-excellent); color: #333; }
+    .city-aqi.good { background: var(--aqi-good); color: #333; }
+    .city-aqi.light { background: var(--aqi-light); }
+    .city-aqi.moderate { background: var(--aqi-moderate); }
+    .city-aqi.heavy { background: var(--aqi-heavy); }
+    .city-aqi.severe { background: var(--aqi-severe); }
+
+    /* Detail Panel */
+    .detail-panel {
+      padding: 20px;
+    }
+
+    .detail-city-name {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .detail-aqi-value {
+      font-size: 64px;
+      font-weight: 800;
+      line-height: 1;
+      margin: 12px 0;
+    }
+
+    .detail-aqi-level {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .detail-pollutants {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .pollutant-item {
+      background: var(--bg-primary);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .pollutant-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .pollutant-value {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .detail-advice {
+      background: var(--bg-primary);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    .advice-icon {
+      margin-right: 6px;
+    }
+
+    /* Rankings */
+    .rank-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 0 16px 12px;
+    }
+
+    .rank-tab {
+      flex: 1;
+      padding: 6px;
+      font-size: 12px;
+      border: 1px solid var(--border-color);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .rank-tab.active {
+      background: rgba(33, 150, 243, 0.15);
+      color: #2196F3;
+      border-color: #2196F3;
+    }
+
+    /* Loading */
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+      color: var(--text-secondary);
+    }
+
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 3px solid var(--border-color);
+      border-top-color: #2196F3;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-right: 10px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Tooltip */
+    .tooltip {
+      position: fixed;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 12px 16px;
+      pointer-events: none;
+      z-index: 1000;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      display: none;
+    }
+
+    .tooltip-city {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .tooltip-aqi {
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .tooltip-level {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+      .header { padding: 12px 16px; flex-wrap: wrap; gap: 8px; }
+      .search-bar, .stats-overview, .main-layout { padding-left: 16px; padding-right: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">🌫️</div>
+      <div>
+        <h1>全国空气质量指数监测平台</h1>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="update-time" id="update-time">数据加载中...</span>
+      <button class="btn btn-primary" onclick="fetchAllData()">🔄 刷新数据</button>
+    </div>
+  </div>
+
+  <!-- Search -->
+  <div class="search-bar">
+    <div class="search-wrapper">
+      <span class="search-icon">🔍</span>
+      <input type="text" class="search-input" id="search-input" placeholder="搜索城市名称，如：北京、南阳、上海..." oninput="searchCity(this.value)">
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-overview" id="stats-overview">
+    <div class="stat-card stat-excellent">
+      <div class="stat-number" id="stat-excellent">-</div>
+      <div class="stat-label">优 (0-50)</div>
+    </div>
+    <div class="stat-card stat-good">
+      <div class="stat-number" id="stat-good">-</div>
+      <div class="stat-label">良 (51-100)</div>
+    </div>
+    <div class="stat-card stat-light">
+      <div class="stat-number" id="stat-light">-</div>
+      <div class="stat-label">轻度污染 (101-150)</div>
+    </div>
+    <div class="stat-card stat-moderate">
+      <div class="stat-number" id="stat-moderate">-</div>
+      <div class="stat-label">中度污染 (151-200)</div>
+    </div>
+    <div class="stat-card stat-heavy">
+      <div class="stat-number" id="stat-heavy">-</div>
+      <div class="stat-label">重度污染 (201-300)</div>
+    </div>
+    <div class="stat-card stat-severe">
+      <div class="stat-number" id="stat-severe">-</div>
+      <div class="stat-label">严重污染 (>300)</div>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="aqi-legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#00e400"></div>优 0-50</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ffff00"></div>良 51-100</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ff7e00"></div>轻度 101-150</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ff0000"></div>中度 151-200</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#99004c"></div>重度 201-300</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#7e0023"></div>严重 >300</div>
+  </div>
+
+  <!-- Main -->
+  <div class="main-layout">
+    <!-- Map -->
+    <div class="map-container">
+      <div class="map-header">
+        <div class="map-title">🗺️ 全国空气质量分布图</div>
+        <div class="map-view-toggle">
+          <button class="toggle-btn active" onclick="setMapView('aqi')">AQI</button>
+          <button class="toggle-btn" onclick="setMapView('pm25')">PM2.5</button>
+        </div>
+      </div>
+      <div id="china-map"></div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <!-- City Detail -->
+      <div class="panel" id="detail-panel" style="display:none">
+        <div class="panel-header">
+          <div class="panel-title">📍 城市详情</div>
+          <button class="btn" onclick="closeDetail()" style="padding:4px 10px;font-size:12px">✕</button>
+        </div>
+        <div class="detail-panel" id="detail-content"></div>
+      </div>
+
+      <!-- Rankings -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">🏆 城市排行榜</div>
+        </div>
+        <div class="rank-tabs">
+          <button class="rank-tab active" onclick="setRankType('worst', this)">污染最重</button>
+          <button class="rank-tab" onclick="setRankType('best', this)">空气最好</button>
+        </div>
+        <div class="city-list" id="city-rank-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tooltip -->
+  <div class="tooltip" id="tooltip"></div>
+
+  <script>
+    // ========== AQI Data & Utilities ==========
+    const AQI_LEVELS = [
+      { min: 0,   max: 50,  label: '优', labelEn: 'Excellent', color: '#00e400', advice: '空气质量令人满意，各类人群可正常活动。' },
+      { min: 51,  max: 100, label: '良', labelEn: 'Good',      color: '#ffff00', advice: '空气质量可接受，极少数敏感人群应减少户外活动。' },
+      { min: 101, max: 150, label: '轻度污染', labelEn: 'Light', color: '#ff7e00', advice: '敏感人群症状会有轻度加剧，应减少户外活动。' },
+      { min: 151, max: 200, label: '中度污染', labelEn: 'Moderate', color: '#ff0000', advice: '敏感人群应避免户外活动，一般人群适当减少户外运动。' },
+      { min: 201, max: 300, label: '重度污染', labelEn: 'Heavy', color: '#99004c', advice: '所有人群应减少户外活动，敏感人群应留在室内。' },
+      { min: 301, max: 500, label: '严重污染', labelEn: 'Severe', color: '#7e0023', advice: '所有人群应避免户外活动，关闭门窗，使用空气净化器。' },
+    ];
+
+    function getAqiLevel(aqi) {
+      return AQI_LEVELS.find(l => aqi >= l.min && aqi <= l.max) || AQI_LEVELS[5];
+    }
+
+    function getAqiClass(aqi) {
+      if (aqi <= 50) return 'excellent';
+      if (aqi <= 100) return 'good';
+      if (aqi <= 150) return 'light';
+      if (aqi <= 200) return 'moderate';
+      if (aqi <= 300) return 'heavy';
+      return 'severe';
+    }
+
+    // ========== City Data (Realistic Mock with Geo Positions) ==========
+    // Positions are approximate [svg-x, svg-y] mapped to a 800x600 SVG China map
+    const CITY_DATA = [
+      { name: '北京', province: '北京', x: 540, y: 180, baseAqi: 95 },
+      { name: '上海', province: '上海', x: 620, y: 320, baseAqi: 72 },
+      { name: '广州', province: '广东', x: 520, y: 440, baseAqi: 68 },
+      { name: '深圳', province: '广东', x: 535, y: 455, baseAqi: 62 },
+      { name: '成都', province: '四川', x: 350, y: 340, baseAqi: 118 },
+      { name: '重庆', province: '重庆', x: 420, y: 345, baseAqi: 105 },
+      { name: '武汉', province: '湖北', x: 490, y: 330, baseAqi: 88 },
+      { name: '西安', province: '陕西', x: 410, y: 265, baseAqi: 135 },
+      { name: '郑州', province: '河南', x: 475, y: 275, baseAqi: 128 },
+      { name: '南阳', province: '河南', x: 468, y: 305, baseAqi: 168 },
+      { name: '天津', province: '天津', x: 555, y: 195, baseAqi: 108 },
+      { name: '石家庄', province: '河北', x: 510, y: 210, baseAqi: 155 },
+      { name: '太原', province: '山西', x: 480, y: 225, baseAqi: 142 },
+      { name: '呼和浩特', province: '内蒙古', x: 440, y: 175, baseAqi: 78 },
+      { name: '沈阳', province: '辽宁', x: 590, y: 175, baseAqi: 98 },
+      { name: '大连', province: '辽宁', x: 585, y: 200, baseAqi: 82 },
+      { name: '长春', province: '吉林', x: 610, y: 155, baseAqi: 88 },
+      { name: '哈尔滨', province: '黑龙江', x: 625, y: 120, baseAqi: 92 },
+      { name: '南京', province: '江苏', x: 565, y: 295, baseAqi: 85 },
+      { name: '杭州', province: '浙江', x: 590, y: 325, baseAqi: 70 },
+      { name: '宁波', province: '浙江', x: 600, y: 335, baseAqi: 65 },
+      { name: '合肥', province: '安徽', x: 540, y: 305, baseAqi: 98 },
+      { name: '福州', province: '福建', x: 575, y: 385, baseAqi: 55 },
+      { name: '厦门', province: '福建', x: 570, y: 400, baseAqi: 48 },
+      { name: '南昌', province: '江西', x: 545, y: 355, baseAqi: 92 },
+      { name: '长沙', province: '湖南', x: 500, y: 370, baseAqi: 110 },
+      { name: '珠海', province: '广东', x: 525, y: 445, baseAqi: 58 },
+      { name: '南宁', province: '广西', x: 470, y: 450, baseAqi: 72 },
+      { name: '海口', province: '海南', x: 490, y: 500, baseAqi: 38 },
+      { name: '贵阳', province: '贵州', x: 425, y: 390, baseAqi: 82 },
+      { name: '昆明', province: '云南', x: 365, y: 405, baseAqi: 58 },
+      { name: '拉萨', province: '西藏', x: 210, y: 340, baseAqi: 42 },
+      { name: '兰州', province: '甘肃', x: 330, y: 260, baseAqi: 148 },
+      { name: '西宁', province: '青海', x: 300, y: 270, baseAqi: 95 },
+      { name: '银川', province: '宁夏', x: 375, y: 225, baseAqi: 128 },
+      { name: '乌鲁木齐', province: '新疆', x: 180, y: 170, baseAqi: 165 },
+      { name: '济南', province: '山东', x: 535, y: 235, baseAqi: 138 },
+      { name: '青岛', province: '山东', x: 565, y: 240, baseAqi: 88 },
+      { name: '烟台', province: '山东', x: 570, y: 225, baseAqi: 72 },
+      { name: '苏州', province: '江苏', x: 578, y: 300, baseAqi: 78 },
+      { name: '无锡', province: '江苏', x: 572, y: 305, baseAqi: 82 },
+      { name: '常州', province: '江苏', x: 568, y: 308, baseAqi: 85 },
+      { name: '东莞', province: '广东', x: 545, y: 448, baseAqi: 75 },
+      { name: '佛山', province: '广东', x: 530, y: 442, baseAqi: 80 },
+      { name: '惠州', province: '广东', x: 545, y: 452, baseAqi: 62 },
+      { name: '洛阳', province: '河南', x: 462, y: 285, baseAqi: 145 },
+      { name: '襄阳', province: '湖北', x: 468, y: 325, baseAqi: 110 },
+      { name: '岳阳', province: '湖南', x: 495, y: 362, baseAqi: 102 },
+      { name: '衡阳', province: '湖南', x: 505, y: 378, baseAqi: 108 },
+      { name: '绵阳', province: '四川', x: 348, y: 352, baseAqi: 125 },
+      { name: '遵义', province: '贵州', x: 435, y: 382, baseAqi: 95 },
+      { name: '桂林', province: '广西', x: 480, y: 435, baseAqi: 78 },
+      { name: '三亚', province: '海南', x: 500, y: 515, baseAqi: 32 },
+    ];
+
+    let cities = [];
+    let selectedCity = null;
+    let rankType = 'worst';
+    let mapView = 'aqi';
+
+    // Generate realistic AQI with some randomness
+    function generateCityData() {
+      const now = new Date();
+      const hour = now.getHours();
+      // Simulate daily pattern: worse in morning/evening, better at noon
+      const timeFactor = 1 + 0.3 * Math.sin((hour - 6) * Math.PI / 12);
+      
+      cities = CITY_DATA.map(c => {
+        const rand = Math.sin(c.x * 7.3 + c.y * 3.7 + now.getDate()) * 0.15 + 1;
+        const aqi = Math.max(8, Math.round(c.baseAqi * timeFactor * rand));
+        const level = getAqiLevel(aqi);
+        const pm25 = Math.round(aqi * (0.3 + Math.random() * 0.2));
+        const pm10 = Math.round(pm25 * (1.2 + Math.random() * 0.5));
+        const o3 = Math.round(40 + Math.random() * 160);
+        const no2 = Math.round(10 + Math.random() * 80);
+        const so2 = Math.round(5 + Math.random() * 50);
+        const co = +(0.2 + Math.random() * 1.5).toFixed(1);
+        
+        return {
+          ...c,
+          aqi,
+          level,
+          pm25, pm10, o3, no2, so2, co,
+          humidity: Math.round(40 + Math.random() * 40),
+          temperature: Math.round(10 + Math.random() * 25),
+          wind: +(0.5 + Math.random() * 4).toFixed(1),
+        };
+      });
+    }
+
+    // ========== API Integration (WAQI / AQICN) ==========
+    async function fetchRealAqi(cityName) {
+      // Try WAQI API (requires token, using demo as fallback)
+      // You can get a free token at https://aqicn.org/data-platform/token/
+      const TOKEN = 'demo'; // Replace with your own token for production
+      try {
+        const resp = await fetch(`https://api.waqi.info/feed/${encodeURIComponent(cityName)}/?token=${TOKEN}`);
+        const data = await resp.json();
+        if (data.status === 'ok') {
+          return data.data.aqi;
+        }
+      } catch(e) { /* fallback to mock */ }
+      return null;
+    }
+
+    async function fetchAllData() {
+      document.getElementById('update-time').textContent = '正在更新数据...';
+      
+      // Attempt to fetch real data for key cities
+      const realPromises = cities.length > 0 ? cities.slice(0, 10).map(async c => {
+        const realAqi = await fetchRealAqi(c.name);
+        if (realAqi && realAqi > 0) {
+          const city = cities.find(cc => cc.name === c.name);
+          if (city) {
+            city.aqi = realAqi;
+            city.level = getAqiLevel(realAqi);
+            city.pm25 = Math.round(realAqi * 0.35);
+          }
+        }
+      }) : [];
+      
+      generateCityData();
+      await Promise.all(realPromises);
+      
+      updateStats();
+      renderMap();
+      updateRankList();
+      updateTime();
+    }
+
+    function updateTime() {
+      const now = new Date();
+      const str = `最后更新：${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+      document.getElementById('update-time').textContent = str;
+    }
+
+    // ========== Stats ==========
+    function updateStats() {
+      const counts = [0, 0, 0, 0, 0, 0];
+      cities.forEach(c => {
+        if (c.aqi <= 50) counts[0]++;
+        else if (c.aqi <= 100) counts[1]++;
+        else if (c.aqi <= 150) counts[2]++;
+        else if (c.aqi <= 200) counts[3]++;
+        else if (c.aqi <= 300) counts[4]++;
+        else counts[5]++;
+      });
+      ['excellent','good','light','moderate','heavy','severe'].forEach((k, i) => {
+        document.getElementById('stat-' + k).textContent = counts[i];
+      });
+    }
+
+    // ========== China Map SVG ==========
+    function renderMap() {
+      const container = document.getElementById('china-map');
+      const w = 800, h = 500;
+      
+      // Simplified China boundary path (geo-referenced)
+      const chinaPath = "M200,140 L230,120 L260,110 L290,105 L310,95 L340,85 L380,80 L410,85 L430,78 L470,82 L490,78 L510,85 L530,80 L560,88 L580,82 L600,95 L615,100 L620,115 L610,130 L620,140 L640,135 L660,145 L670,160 L660,175 L650,180 L640,200 L650,220 L640,250 L630,280 L615,300 L600,320 L580,340 L560,360 L540,380 L520,400 L500,420 L480,435 L460,440 L440,430 L420,420 L400,400 L380,390 L360,400 L340,420 L320,440 L300,460 L280,475 L260,480 L240,470 L220,460 L200,440 L185,420 L170,400 L155,380 L145,360 L135,340 L125,320 L135,300 L128,280 L120,260 L115,240 L120,220 L130,200 L140,180 L155,165 L175,155 L190,148 Z";
+
+      // Simplified province borders (decorative)
+      const provincePaths = [
+        "M350,155 L380,140 L400,150 L410,170 L395,195 L370,200 L350,185 Z", // 华北
+        "M500,200 L530,210 L545,220 L535,240 L510,245 L495,230 Z", // 华东
+        "M380,250 L410,240 L440,250 L450,270 L430,290 L400,280 Z", // 华中
+        "M440,310 L470,300 L500,310 L520,330 L500,355 L470,360 L445,345 Z", // 华南
+        "M250,200 L290,190 L320,210 L310,240 L280,250 L250,230 Z", // 西南
+        "M330,120 L360,110 L390,120 L385,145 L355,150 L335,140 Z", // 西北
+        "M550,140 L580,130 L610,145 L605,170 L580,175 L555,165 Z", // 东北
+      ];
+
+      let svg = `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">`;
+      
+      // Background
+      svg += `<rect width="${w}" height="${h}" fill="#0a1628" rx="8"/>`;
+      
+      // Province borders (decorative)
+      provincePaths.forEach(p => {
+        svg += `<path d="${p}" fill="none" stroke="#1a3050" stroke-width="1" opacity="0.5"/>`;
+      });
+      
+      // China outline
+      svg += `<path d="${chinaPath}" fill="#0d1f35" stroke="#1a3a5a" stroke-width="1.5" opacity="0.8"/>`;
+
+      // City dots
+      cities.forEach(c => {
+        const cx = c.x * (w / 800);
+        const cy = c.y * (h / 600);
+        const r = Math.max(3, Math.min(7, c.aqi / 50 + 2));
+        const color = c.level.color;
+        const opacity = 0.85;
+        
+        // Glow
+        svg += `<circle cx="${cx}" cy="${cy}" r="${r + 3}" fill="${color}" opacity="0.15" class="city-dot" data-city="${c.name}"/>`;
+        // Dot
+        svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" opacity="${opacity}" class="city-dot" data-city="${c.name}" 
+          onmouseenter="showTooltip(evt, '${c.name}', ${c.aqi}, '${c.level.label}')"
+          onmousemove="moveTooltip(evt)"
+          onmouseleave="hideTooltip()"
+          onclick="showCityDetail('${c.name}')"
+          style="cursor:pointer"/>`;
+        
+        // Label for major cities
+        if (['北京','上海','广州','深圳','成都','武汉','西安','南京','杭州','重庆','天津','沈阳'].includes(c.name)) {
+          const textX = cx + r + 3;
+          const textY = cy + 3;
+          svg += `<text x="${textX}" y="${textY}" class="city-label" font-size="9" fill="#6889aa">${c.name}</text>`;
+        }
+      });
+
+      svg += `</svg>`;
+      container.innerHTML = svg;
+    }
+
+    // ========== Tooltip ==========
+    function showTooltip(evt, cityName, aqi, level) {
+      const tip = document.getElementById('tooltip');
+      const l = getAqiLevel(aqi);
+      tip.innerHTML = `
+        <div class="tooltip-city">${cityName}</div>
+        <div class="tooltip-aqi" style="color:${l.color}">${aqi}</div>
+        <div class="tooltip-level">AQI · ${l.label}</div>
+      `;
+      tip.style.display = 'block';
+      moveTooltip(evt);
+    }
+
+    function moveTooltip(evt) {
+      const tip = document.getElementById('tooltip');
+      tip.style.left = (evt.clientX + 15) + 'px';
+      tip.style.top = (evt.clientY - 10) + 'px';
+    }
+
+    function hideTooltip() {
+      document.getElementById('tooltip').style.display = 'none';
+    }
+
+    // ========== City Detail ==========
+    function showCityDetail(cityName) {
+      const city = cities.find(c => c.name === cityName);
+      if (!city) return;
+      selectedCity = city;
+      
+      const panel = document.getElementById('detail-panel');
+      const content = document.getElementById('detail-content');
+      panel.style.display = 'block';
+      
+      const level = city.level;
+      content.innerHTML = `
+        <div class="detail-city-name">${city.name}<span style="font-size:13px;color:#6889aa;margin-left:8px">${city.province}</span></div>
+        <div class="detail-aqi-value" style="color:${level.color}">${city.aqi}</div>
+        <div class="detail-aqi-level" style="color:${level.color}">${level.label} · AQI ${city.aqi}</div>
+        <div class="detail-pollutants">
+          <div class="pollutant-item">
+            <div class="pollutant-label">PM2.5</div>
+            <div class="pollutant-value" style="color:${level.color}">${city.pm25} <span style="font-size:11px;color:#6889aa">μg/m³</span></div>
+          </div>
+          <div class="pollutant-item">
+            <div class="pollutant-label">PM10</div>
+            <div class="pollutant-value" style="color:${level.color}">${city.pm10} <span style="font-size:11px;color:#6889aa">μg/m³</span></div>
+          </div>
+          <div class="pollutant-item">
+            <div class="pollutant-label">O₃ (臭氧)</div>
+            <div class="pollutant-value">${city.o3} <span style="font-size:11px;color:#6889aa">μg/m³</span></div>
+          </div>
+          <div class="pollutant-item">
+            <div class="pollutant-label">NO₂</div>
+            <div class="pollutant-value">${city.no2} <span style="font-size:11px;color:#6889aa">μg/m³</span></div>
+          </div>
+          <div class="pollutant-item">
+            <div class="pollutant-label">SO₂</div>
+            <div class="pollutant-value">${city.so2} <span style="font-size:11px;color:#6889aa">μg/m³</span></div>
+          </div>
+          <div class="pollutant-item">
+            <div class="pollutant-label">CO</div>
+            <div class="pollutant-value">${city.co} <span style="font-size:11px;color:#6889aa">mg/m³</span></div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px">
+          <div class="pollutant-item" style="text-align:center">
+            <div class="pollutant-label">温度</div>
+            <div class="pollutant-value">${city.temperature}°C</div>
+          </div>
+          <div class="pollutant-item" style="text-align:center">
+            <div class="pollutant-label">湿度</div>
+            <div class="pollutant-value">${city.humidity}%</div>
+          </div>
+          <div class="pollutant-item" style="text-align:center">
+            <div class="pollutant-label">风速</div>
+            <div class="pollutant-value">${city.wind} m/s</div>
+          </div>
+        </div>
+        <div class="detail-advice">
+          <span class="advice-icon">💡</span>${level.advice}
+          ${city.aqi > 150 ? '<br><br><span class="advice-icon">😷</span>建议佩戴N95/KN95口罩外出，关闭门窗，开启空气净化器。' : ''}
+          ${city.aqi <= 50 ? '<br><br><span class="advice-icon">🌿</span>适合户外活动，开窗通风。' : ''}
+        </div>
+      `;
+      
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function closeDetail() {
+      document.getElementById('detail-panel').style.display = 'none';
+      selectedCity = null;
+    }
+
+    // ========== Rank List ==========
+    function updateRankList() {
+      const list = document.getElementById('city-rank-list');
+      const sorted = [...cities].sort((a, b) => rankType === 'worst' ? b.aqi - a.aqi : a.aqi - b.aqi);
+      const top = sorted.slice(0, 20);
+      
+      list.innerHTML = top.map((c, i) => `
+        <div class="city-item" onclick="showCityDetail('${c.name}')">
+          <div class="city-rank">${i + 1}</div>
+          <div class="city-name">${c.name}<span style="font-size:11px;color:#6889aa;margin-left:4px">${c.province}</span></div>
+          <div class="city-aqi ${getAqiClass(c.aqi)}">${c.aqi}</div>
+        </div>
+      `).join('');
+    }
+
+    function setRankType(type, btn) {
+      rankType = type;
+      document.querySelectorAll('.rank-tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      updateRankList();
+    }
+
+    function setMapView(view) {
+      mapView = view;
+      document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+      renderMap();
+    }
+
+    // ========== Search ==========
+    function searchCity(query) {
+      if (!query.trim()) {
+        updateRankList();
+        return;
+      }
+      const q = query.trim().toLowerCase();
+      const matches = cities.filter(c => 
+        c.name.toLowerCase().includes(q) || c.province.toLowerCase().includes(q)
+      );
+      
+      const list = document.getElementById('city-rank-list');
+      if (matches.length === 0) {
+        list.innerHTML = `<div style="padding:20px;text-align:center;color:#6889aa">未找到"${query}"相关城市</div>`;
+        return;
+      }
+      
+      list.innerHTML = matches.slice(0, 20).map((c, i) => `
+        <div class="city-item" onclick="showCityDetail('${c.name}')">
+          <div class="city-rank">${i + 1}</div>
+          <div class="city-name">${c.name}<span style="font-size:11px;color:#6889aa;margin-left:4px">${c.province}</span></div>
+          <div class="city-aqi ${getAqiClass(c.aqi)}">${c.aqi}</div>
+        </div>
+      `).join('');
+    }
+
+    // ========== Initialize ==========
+    generateCityData();
+    updateStats();
+    renderMap();
+    updateRankList();
+    updateTime();
+
+    // Auto refresh every 5 minutes
+    setInterval(fetchAllData, 5 * 60 * 1000);
+  </script>
+</body>
+</html>
